@@ -93,7 +93,7 @@ function toggleTimer(){if(running){clearInterval(interval);running=false;paintTi
 function resetTimer(){clearInterval(interval);running=false;remaining=duration;paintTimer()}
 
 // AI Tutor frontend. Set this to the deployed Cloudflare Worker URL.
-const TUTOR_API_URL = 'https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev/api/chat';
+const TUTOR_API_URL = 'https://studyspace-ai-tutor.vikthpr.workers.dev/api/chat';
 let tutorHistory = [];
 const tutorFeed = document.getElementById('tutorFeed');
 const tutorInput = document.getElementById('tutorInput');
