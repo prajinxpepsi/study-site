@@ -34,6 +34,18 @@
 @media(max-width:900px){.tutor-layout{grid-template-columns:1fr}.tutor-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.tutor-tools{grid-template-columns:1fr}.tutor-chat{min-height:520px}.chat-feed{min-height:300px}.chat-msg{max-width:94%}}
 
+
+.tutor-message-content p { margin: 0 0 10px; line-height: 1.55; }
+.tutor-message-content p:last-child { margin-bottom: 0; }
+.tutor-message-content h1,.tutor-message-content h2,.tutor-message-content h3 { margin: 12px 0 7px; line-height: 1.3; }
+.tutor-message-content h1 { font-size: 1.15em; }
+.tutor-message-content h2 { font-size: 1.08em; }
+.tutor-message-content h3 { font-size: 1.02em; }
+.tutor-message-content strong { font-weight: 700; }
+.tutor-message-content code { padding: 2px 5px; border-radius: 5px; background: rgba(128,128,128,.18); }
+.tutor-math-inline { font-family: Georgia, serif; font-style: italic; white-space: nowrap; }
+.tutor-math-block { margin: 10px 0; padding: 10px 12px; text-align: center; border-radius: 9px; background: rgba(128,128,128,.12); font-family: Georgia, serif; font-size: 1.08em; }
+
 </style>
 </head>
 <body>
@@ -98,6 +110,190 @@ let tutorHistory = [];
 const tutorFeed = document.getElementById('tutorFeed');
 const tutorInput = document.getElementById('tutorInput');
 const tutorStatus = document.getElementById('tutorStatus');
+function renderTutorText(container, content) {
+  // Render a safe, lightweight subset of Markdown without inserting raw HTML.
+  const lines = String(content).replace(/\\r/g, '').split('\\n');
+  let inMath = false;
+  let mathLines = [];
+  const addInline = (parent, text) => {
+    const parts = text.split(/(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\x60[^\x60]+\x60|\\$[^$]+\\$)/g);
+    for (const part of parts) {
+      if (!part) continue;
+      if (part.startsWith('**') && part.endsWith('**')) {
+        const el = document.createElement('strong');
+        el.textContent = part.slice(2, -2);
+        parent.appendChild(el);
+      } else if (part.startsWith('*') && part.endsWith('*')) {
+        const el = document.createElement('em');
+        el.textContent = part.slice(1, -1);
+        parent.appendChild(el);
+      } else if (part.startsWith('`') && part.endsWith('`')) {
+        const el = document.createElement('code');
+        el.textContent = part.slice(1, -1);
+        parent.appendChild(el);
+      } else if (part.startsWith('
+function tutorSystemContext() {
+  const mode = document.getElementById('tutorMode').value;
+  const subject = document.getElementById('tutorSubject').value;
+  const instructions = {
+    teach: 'Explain concepts clearly in small steps, use age-appropriate language, and give a simple example. Check understanding.',
+    homework: 'Act as a patient homework coach. Give a useful first hint, ask the learner to try, and guide them step by step. Do not simply do all the work for them.',
+    quiz: 'Create a short interactive quiz. Ask one question at a time, wait for the learner answer, then explain feedback before moving on.',
+    plan: 'Help create a realistic study plan with short sessions, breaks, and specific goals. Ask for missing details only when necessary.'
+  };
+  return 'Learning mode: ' + instructions[mode] + ' Subject: ' + subject + '. Be encouraging, accurate, concise, and transparent when unsure. Do not request personal or sensitive information.';
+}
+async function sendTutorMessage(prefill) {
+  const text = (typeof prefill === 'string' ? prefill : tutorInput.value).trim();
+  if (!text) return;
+  if (!TUTOR_API_URL.startsWith('https://') || TUTOR_API_URL.includes('YOUR-WORKER-NAME')) {
+    tutorStatus.textContent = 'Backend setup needed: deploy the Worker and set TUTOR_API_URL in index.html.';
+    return;
+  }
+  addTutorMessage('user', text);
+  tutorHistory.push({role:'user',content:text});
+  tutorInput.value = '';
+  document.getElementById('sendTutor').disabled = true;
+  tutorStatus.innerHTML = 'Tutor is thinking <span class="typing-dots"><i></i><i></i><i></i></span>';
+  const typing = addTutorMessage('assistant', 'Thinking…');
+  try {
+    const response = await fetch(TUTOR_API_URL, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:tutorHistory, mode:document.getElementById('tutorMode').value, subject:document.getElementById('tutorSubject').value})
+    });
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(data.error || 'The tutor could not respond. Please try again.');
+    const answer = typeof data.reply === 'string' ? data.reply : 'I could not create a response. Please try again.';
+    typing.lastChild.textContent = answer;
+    tutorHistory.push({role:'assistant',content:answer});
+    tutorStatus.textContent = 'Response received.';
+  } catch (err) {
+    typing.remove();
+    tutorHistory.pop();
+    tutorStatus.textContent = err.message || 'Connection error. Please try again.';
+    addTutorMessage('assistant', 'I could not connect just now. Please check your connection and try again.');
+  } finally {
+    document.getElementById('sendTutor').disabled = false;
+    tutorInput.focus();
+  }
+}
+document.getElementById('sendTutor').addEventListener('click',()=>sendTutorMessage());
+tutorInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendTutorMessage();}});
+document.querySelectorAll('.prompt-chip').forEach(btn=>btn.addEventListener('click',()=>sendTutorMessage(btn.dataset.prompt)));
+document.getElementById('clearTutor').addEventListener('click',()=>{
+  tutorHistory=[];
+  tutorFeed.innerHTML='';
+  addTutorMessage('assistant',"New chat started! What would you like to learn?");
+  tutorStatus.textContent='Ready when you are.';
+});
+
+document.getElementById('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});render();paintTimer();
+</script></body></html>) && part.endsWith('
+function tutorSystemContext() {
+  const mode = document.getElementById('tutorMode').value;
+  const subject = document.getElementById('tutorSubject').value;
+  const instructions = {
+    teach: 'Explain concepts clearly in small steps, use age-appropriate language, and give a simple example. Check understanding.',
+    homework: 'Act as a patient homework coach. Give a useful first hint, ask the learner to try, and guide them step by step. Do not simply do all the work for them.',
+    quiz: 'Create a short interactive quiz. Ask one question at a time, wait for the learner answer, then explain feedback before moving on.',
+    plan: 'Help create a realistic study plan with short sessions, breaks, and specific goals. Ask for missing details only when necessary.'
+  };
+  return 'Learning mode: ' + instructions[mode] + ' Subject: ' + subject + '. Be encouraging, accurate, concise, and transparent when unsure. Do not request personal or sensitive information.';
+}
+async function sendTutorMessage(prefill) {
+  const text = (typeof prefill === 'string' ? prefill : tutorInput.value).trim();
+  if (!text) return;
+  if (!TUTOR_API_URL.startsWith('https://') || TUTOR_API_URL.includes('YOUR-WORKER-NAME')) {
+    tutorStatus.textContent = 'Backend setup needed: deploy the Worker and set TUTOR_API_URL in index.html.';
+    return;
+  }
+  addTutorMessage('user', text);
+  tutorHistory.push({role:'user',content:text});
+  tutorInput.value = '';
+  document.getElementById('sendTutor').disabled = true;
+  tutorStatus.innerHTML = 'Tutor is thinking <span class="typing-dots"><i></i><i></i><i></i></span>';
+  const typing = addTutorMessage('assistant', 'Thinking…');
+  try {
+    const response = await fetch(TUTOR_API_URL, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:tutorHistory, mode:document.getElementById('tutorMode').value, subject:document.getElementById('tutorSubject').value})
+    });
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(data.error || 'The tutor could not respond. Please try again.');
+    const answer = typeof data.reply === 'string' ? data.reply : 'I could not create a response. Please try again.';
+    typing.lastChild.textContent = answer;
+    tutorHistory.push({role:'assistant',content:answer});
+    tutorStatus.textContent = 'Response received.';
+  } catch (err) {
+    typing.remove();
+    tutorHistory.pop();
+    tutorStatus.textContent = err.message || 'Connection error. Please try again.';
+    addTutorMessage('assistant', 'I could not connect just now. Please check your connection and try again.');
+  } finally {
+    document.getElementById('sendTutor').disabled = false;
+    tutorInput.focus();
+  }
+}
+document.getElementById('sendTutor').addEventListener('click',()=>sendTutorMessage());
+tutorInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendTutorMessage();}});
+document.querySelectorAll('.prompt-chip').forEach(btn=>btn.addEventListener('click',()=>sendTutorMessage(btn.dataset.prompt)));
+document.getElementById('clearTutor').addEventListener('click',()=>{
+  tutorHistory=[];
+  tutorFeed.innerHTML='';
+  addTutorMessage('assistant',"New chat started! What would you like to learn?");
+  tutorStatus.textContent='Ready when you are.';
+});
+
+document.getElementById('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});render();paintTimer();
+</script></body></html>)) {
+        const el = document.createElement('span');
+        el.className = 'tutor-math-inline';
+        el.textContent = part.slice(1, -1);
+        parent.appendChild(el);
+      } else {
+        parent.appendChild(document.createTextNode(part));
+      }
+    }
+  };
+  const addMathBlock = () => {
+    const el = document.createElement('div');
+    el.className = 'tutor-math-block';
+    el.textContent = mathLines.join(' ');
+    container.appendChild(el);
+    mathLines = [];
+  };
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('$')) {
+      if (inMath) {
+        if (trimmed.length > 2) mathLines.push(trimmed.slice(2));
+        addMathBlock();
+        inMath = false;
+      } else {
+        inMath = true;
+        if (trimmed.length > 2) {
+          mathLines.push(trimmed.slice(2));
+          if (trimmed.endsWith('$') && trimmed.length > 4) {
+            mathLines[mathLines.length - 1] = trimmed.slice(2, -2);
+            addMathBlock();
+            inMath = false;
+          }
+        }
+      }
+      continue;
+    }
+    if (inMath) { mathLines.push(trimmed); continue; }
+    if (!trimmed) { continue; }
+    const heading = trimmed.match(/^(#{1,3})\\s+(.+)$/);
+    const el = document.createElement(heading ? 'h' + heading[1].length : 'p');
+    addInline(el, heading ? heading[2] : line);
+    container.appendChild(el);
+  }
+  if (inMath) addMathBlock();
+}
+
 function addTutorMessage(role, content) {
   const bubble = document.createElement('div');
   bubble.className = 'chat-msg ' + role;
@@ -105,7 +301,8 @@ function addTutorMessage(role, content) {
   label.className = 'msg-label';
   label.textContent = role === 'user' ? 'You' : 'StudySpace AI';
   const body = document.createElement('div');
-  body.textContent = content;
+  body.className = 'tutor-message-content';
+  renderTutorText(body, content);
   bubble.append(label, body);
   tutorFeed.appendChild(bubble);
   tutorFeed.scrollTop = tutorFeed.scrollHeight;
