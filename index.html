@@ -165,7 +165,7 @@ async function sendTutorMessage(prefill) {
     const data = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(data.error || 'The tutor could not respond. Please try again.');
     const answer = typeof data.reply === 'string' ? data.reply : 'I could not create a response. Please try again.';
-    typing.lastChild.textContent = answer;
+    typing.lastChild.textContent = '';\n    renderTutorText(typing.lastChild, answer);
     tutorHistory.push({role:'assistant',content:answer});
     tutorStatus.textContent = 'Response received.';
   } catch (err) {
