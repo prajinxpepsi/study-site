@@ -98,6 +98,34 @@ let tutorHistory = [];
 const tutorFeed = document.getElementById('tutorFeed');
 const tutorInput = document.getElementById('tutorInput');
 const tutorStatus = document.getElementById('tutorStatus');
+function renderTutorMarkdown(markdown) {
+  // Escape model output first so responses cannot inject HTML into the page.
+  const escapeHtml = value => value.replace(/[&<>"]/g, ch => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'
+  }[ch]));
+  let html = escapeHtml(String(markdown));
+  const mathBlocks = [];
+  const inlineMath = [];
+  // Keep math expressions intact while formatting the surrounding Markdown.
+  html = html.replace(/\\$\\$([\\s\\S]+?)\\$\\$/g, (_, expr) => {
+    const token = '%%MATHBLOCK' + mathBlocks.length + '%%';
+    mathBlocks.push('<div class="tutor-math-block">' + expr.trim() + '</div>');
+    return token;
+  });
+  html = html.replace(/\\$([^\\n$]+?)\\$/g, (_, expr) => {
+    const token = '%%INLINEMATH' + inlineMath.length + '%%';
+    inlineMath.push('<span class="tutor-math">' + expr.trim() + '</span>');
+    return token;
+  });
+  html = html
+    .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')
+    .replace(/\\*(.+?)\\*/g, '<em>$1</em>')
+    .replace(/`([^`]+?)`/g, '<code>$1</code>')
+    .replace(/\\n/g, '<br>');
+  html = html.replace(/%%INLINEMATH(\\d+)%%/g, (_, i) => inlineMath[Number(i)] || '');
+  html = html.replace(/%%MATHBLOCK(\\d+)%%/g, (_, i) => mathBlocks[Number(i)] || '');
+  return html;
+}
 function addTutorMessage(role, content) {
   const bubble = document.createElement('div');
   bubble.className = 'chat-msg ' + role;
@@ -144,7 +172,7 @@ async function sendTutorMessage(prefill) {
     const data = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(data.error || 'The tutor could not respond. Please try again.');
     const answer = typeof data.reply === 'string' ? data.reply : 'I could not create a response. Please try again.';
-    typing.lastChild.textContent = answer;
+    typing.lastChild.innerHTML = renderTutorMarkdown(answer);
     tutorHistory.push({role:'assistant',content:answer});
     tutorStatus.textContent = 'Response received.';
   } catch (err) {
