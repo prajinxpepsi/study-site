@@ -1,0 +1,8 @@
+# Local credentials and environment files
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+node_modules/
+.wrangler/
