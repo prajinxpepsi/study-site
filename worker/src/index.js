@@ -1,4 +1,4 @@
-const MODEL = "openai/gpt-oss-120b";
+const MODEL = "gemini-3.8-flash";
 const ALLOWED_ORIGINS = new Set([
   "https://prajinxpepsi.github.io",
   "http://localhost:8000",
@@ -32,11 +32,12 @@ export default {
         }
       });
     }
+
     const url = new URL(request.url);
     if (url.pathname !== "/api/chat") return json({ error: "Not found." }, 404, allowedOrigin);
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, allowedOrigin);
     if (!allowedOrigin) return json({ error: "This site is not allowed to use the tutor API." }, 403);
-    if (!env.GROQ_API_KEY) return json({ error: "The tutor backend is missing its API key configuration." }, 503, allowedOrigin);
+    if (!env.GEMINI_API_KEY) return json({ error: "The tutor backend is missing its Gemini API key configuration." }, 503, allowedOrigin);
 
     const length = Number(request.headers.get("Content-Length") || 0);
     if (length > 24000) return json({ error: "That message is too large. Please shorten it." }, 413, allowedOrigin);
@@ -48,6 +49,7 @@ export default {
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 20) {
       return json({ error: "A chat can contain up to 20 recent messages." }, 400, allowedOrigin);
     }
+
     const safeMessages = [];
     let totalChars = 0;
     for (const message of body.messages) {
@@ -55,9 +57,14 @@ export default {
         return json({ error: "One of the chat messages is invalid." }, 400, allowedOrigin);
       }
       const content = message.content.trim();
-      if (!content || content.length > 5000) return json({ error: "Each message must be between 1 and 5,000 characters." }, 400, allowedOrigin);
+      if (!content || content.length > 5000) {
+        return json({ error: "Each message must be between 1 and 5,000 characters." }, 400, allowedOrigin);
+      }
       totalChars += content.length;
-      safeMessages.push({ role: message.role, content });
+      safeMessages.push({
+        role: message.role === "assistant" ? "model" : "user",
+        parts: [{ text: content }]
+      });
     }
     if (totalChars > 16000) return json({ error: "Please start a new chat or shorten the conversation." }, 413, allowedOrigin);
 
@@ -71,31 +78,42 @@ export default {
     const subject = typeof body.subject === "string" ? body.subject.slice(0, 50) : "General";
     const system = "You are StudySpace AI, a supportive school tutor for middle- and high-school learners. Be accurate, encouraging, age-appropriate, and concise. Never shame the learner. If uncertain, say so. Do not ask for personal, private, or sensitive information. " +
       "Learning mode: " + modes[mode] + " Subject: " + subject + ".";
+
     try {
-      const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent", {
         method: "POST",
         headers: {
-          "Authorization": "Bearer " + env.GROQ_API_KEY,
+          "x-goog-api-key": env.GEMINI_API_KEY,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: MODEL,
-          messages: [{ role: "system", content: system }, ...safeMessages],
-          temperature: 0.4,
-          max_completion_tokens: 1400,
-          reasoning_effort: "medium"
+          systemInstruction: { parts: [{ text: system }] },
+          contents: safeMessages,
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 1200
+          }
         })
       });
+
       const result = await upstream.json().catch(() => ({}));
       if (!upstream.ok) {
-        console.error("Groq API returned status", upstream.status);
+        console.error("Gemini API returned status", upstream.status);
+        if (upstream.status === 429) {
+          return json({ error: "Gemini's free usage limit has been reached for now. Please try again later." }, 429, allowedOrigin);
+        }
         return json({ error: "The AI provider is temporarily unavailable. Please try again shortly." }, 502, allowedOrigin);
       }
-      const reply = result.choices?.[0]?.message?.content;
-      if (typeof reply !== "string" || !reply.trim()) {
+
+      const reply = result.candidates?.[0]?.content?.parts
+        ?.map(part => typeof part.text === "string" ? part.text : "")
+        .join("")
+        .trim();
+
+      if (!reply) {
         return json({ error: "The tutor returned an empty response. Please try again." }, 502, allowedOrigin);
       }
-      return json({ reply: reply.trim() }, 200, allowedOrigin);
+      return json({ reply }, 200, allowedOrigin);
     } catch (error) {
       console.error("Tutor request failed:", error?.message || "unknown error");
       return json({ error: "Could not reach the AI provider. Please try again." }, 502, allowedOrigin);
