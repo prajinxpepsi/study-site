@@ -99,31 +99,29 @@ const tutorFeed = document.getElementById('tutorFeed');
 const tutorInput = document.getElementById('tutorInput');
 const tutorStatus = document.getElementById('tutorStatus');
 function renderTutorMarkdown(markdown) {
-  // Escape model output first so responses cannot inject HTML into the page.
   const escapeHtml = value => value.replace(/[&<>"]/g, ch => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'
   }[ch]));
   let html = escapeHtml(String(markdown));
   const mathBlocks = [];
   const inlineMath = [];
-  // Keep math expressions intact while formatting the surrounding Markdown.
-  html = html.replace(/\\$\\$([\\s\\S]+?)\\$\\$/g, (_, expr) => {
+  html = html.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => {
     const token = '%%MATHBLOCK' + mathBlocks.length + '%%';
     mathBlocks.push('<div class="tutor-math-block">' + expr.trim() + '</div>');
     return token;
   });
-  html = html.replace(/\\$([^\\n$]+?)\\$/g, (_, expr) => {
+  html = html.replace(/\$([^\n$]+?)\$/g, (_, expr) => {
     const token = '%%INLINEMATH' + inlineMath.length + '%%';
     inlineMath.push('<span class="tutor-math">' + expr.trim() + '</span>');
     return token;
   });
   html = html
-    .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')
-    .replace(/\\*(.+?)\\*/g, '<em>$1</em>')
-    .replace(/`([^`]+?)`/g, '<code>$1</code>')
-    .replace(/\\n/g, '<br>');
-  html = html.replace(/%%INLINEMATH(\\d+)%%/g, (_, i) => inlineMath[Number(i)] || '');
-  html = html.replace(/%%MATHBLOCK(\\d+)%%/g, (_, i) => mathBlocks[Number(i)] || '');
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/\x60([^\x60]+?)\x60/g, '<code>$1</code>')
+    .replace(/\n/g, '<br>');
+  html = html.replace(/%%INLINEMATH(\d+)%%/g, (_, i) => inlineMath[Number(i)] || '');
+  html = html.replace(/%%MATHBLOCK(\d+)%%/g, (_, i) => mathBlocks[Number(i)] || '');
   return html;
 }
 function addTutorMessage(role, content) {
